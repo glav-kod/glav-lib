@@ -1,87 +1,59 @@
 # Трекер задач: GitHub
 
-Задачи и спецификации этого репозитория живут как issues на GitHub, в репозитории
-`glav-kod/glav-lib`. Все операции выполняются через CLI `gh`. Запущенный внутри клона
-`gh` сам определяет репозиторий по `git remote`, указывать его отдельно не нужно.
+Задачи и спецификации этого репозитория живут как GitHub issues в нём же.
+Все операции выполняются через `gh` CLI. Репозиторий `gh` определяет сам по `git remote`,
+если команда запущена внутри клона.
 
-## Конвенции
+Язык issue — русский: заголовок, описание и комментарии пишутся по-русски,
+как и сообщения коммитов и pull request'ов (`.claude/rules/language-russian.md`).
+Технические идентификаторы — имена файлов, классов, методов, команд, таблиц —
+остаются на английском в бэктиках.
 
-- **Создать задачу:** `gh issue create --title "..." --body "..."`. Для многострочного
-  описания используй heredoc.
-- **Прочитать задачу:** `gh issue view <номер> --comments`; метки и отдельные комментарии
-  при необходимости отбирай через `jq`.
-- **Список задач:**
-  `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'`
-  с нужными фильтрами `--label` и `--state`.
-- **Комментарий:** `gh issue comment <номер> --body "..."`
-- **Метки:** `gh issue edit <номер> --add-label "..."` и `--remove-label "..."`
-- **Закрыть:** `gh issue close <номер> --comment "..."`
+## Соглашения
 
-Заголовки, описания и комментарии задач пиши **на русском языке** — то же требование,
-что и для коммитов и pull request'ов (`.claude/rules/language-russian.md`). Технические
-идентификаторы — имена файлов, классов, методов, команд, таблиц — остаются на английском
-в бэктиках.
+- **Создать issue:** `gh issue create --title "..." --body "..."`. Для многострочного тела используй heredoc.
+- **Прочитать issue:** `gh issue view <number> --comments`; метки при необходимости запрашивай отдельно.
+- **Список issue:** `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` с нужными фильтрами `--label` и `--state`.
+- **Комментарий:** `gh issue comment <number> --body "..."`
+- **Метки:** `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
+- **Закрыть:** `gh issue close <number> --comment "..."`
 
 ## Pull request'ы
 
-Pull request'ы этого репозитория тоже ведутся через `gh`: `gh pr create`, `gh pr view`,
-`gh pr edit`, `gh pr comment`, `gh pr merge --squash`. Описание занимает несколько строк,
-а `--body` принимает его одной, поэтому передавай его через heredoc или `--body-file`,
-как и описание задачи. Требования к заголовку, описанию,
-выбору базовой ветки и стратегии merge остаются прежними и описаны
-в `.claude/rules/git-workflow.md`.
+**PR как источник запросов: нет.** _(Поставь `да`, если внешние PR должны попадать в очередь триажа; этот флаг читает `/triage`.)_
 
-**Считать ли pull request'ы источником заявок: нет.** _(Поставь «да», если внешние pull
-request'ы нужно разбирать наравне с задачами; этот признак читает скилл `/triage`.)_
+Операции с pull request'ами идут через тот же `gh`: создание — `gh pr create --base <ветка>
+--title "..." --body-file -`, правка заголовка, описания и базовой ветки — `gh pr edit`,
+просмотр — `gh pr view <номер> --comments`, комментарий — `gh pr comment`. Требования
+к заголовку, описанию и выбору базовой ветки — в `.claude/rules/git-workflow.md`.
 
-Когда стоит «да», pull request'ы проходят через те же метки и состояния, что и задачи:
+Когда флаг стоит в `да`, pull request'ы проходят через те же метки и состояния, что и issue:
 
-- **Прочитать:** `gh pr view <номер> --comments`, диф — `gh pr diff <номер>`.
-- **Отобрать внешние для триажа:**
-  `gh pr list --state open --json number,title,body,labels,author,authorAssociation,comments`,
-  оставив `authorAssociation` со значением `CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR` или
-  `NONE` (отбросив `OWNER`, `MEMBER`, `COLLABORATOR`).
-- **Комментарий, метки, закрытие:** `gh pr comment`, `gh pr edit --add-label` /
-  `--remove-label`, `gh pr close`.
+- **Прочитать:** `gh pr view <number> --comments`, diff — `gh pr diff <number>`.
+- **Отобрать внешние для триажа:** `gh pr list --state open --json number,title,body,labels,author,authorAssociation,comments`, оставив `authorAssociation` со значением `CONTRIBUTOR`, `FIRST_TIME_CONTRIBUTOR` или `NONE` (отбросив `OWNER`, `MEMBER`, `COLLABORATOR`).
+- **Комментарий, метки, закрытие:** `gh pr comment`, `gh pr edit --add-label` / `--remove-label`, `gh pr close`.
 
-Нумерация задач и pull request'ов на GitHub общая, поэтому голое `#42` может означать
-и то, и другое: сначала пробуй `gh pr view 42`, при неудаче — `gh issue view 42`.
+Ещё одна особенность GitHub: номера issue и PR лежат в общем пространстве, поэтому голый `#42`
+может оказаться и тем и другим — сначала пробуй `gh pr view 42`, потом `gh issue view 42`.
 
-## Что имеется в виду под «опубликовать в трекере»
+## Когда скилл говорит «опубликовать в трекер задач»
 
-Создать issue на GitHub.
+Создай GitHub issue.
 
-## Что имеется в виду под «взять соответствующий тикет»
+## Когда скилл говорит «взять нужную задачу»
 
-Выполнить `gh issue view <номер> --comments`.
+Выполни `gh issue view <number> --comments`.
 
-## Операции навигации (`/wayfinder`)
+## Операции wayfinder
 
-Карта — отдельная задача, тикеты — её дочерние задачи.
+Используются скиллом `/wayfinder`. **Карта** — одна issue, **задачи** — её дочерние issue.
 
-- **Карта:** задача с меткой `wayfinder:map`, в теле которой лежат разделы «Заметки»,
-  «Принятые решения» и «Туман». Создаётся как `gh issue create --label wayfinder:map`.
-- **Дочерний тикет:** задача, связанная с картой как sub-issue GitHub (через `gh api`
-  на endpoint sub-issues). Если sub-issues в репозитории не включены, добавь ссылку
-  на дочернюю задачу в список задач в теле карты, а в начало тела дочерней —
-  строку `Part of #<номер карты>`. Метки — `wayfinder:<тип>`: `research`, `prototype`,
-  `grilling` или `task`. Взятый в работу тикет назначается на ведущего разработчика.
-- **Блокировки:** родные зависимости задач GitHub — единственное представление, видимое
-  в интерфейсе. Ребро добавляется командой
-  `gh api --method POST repos/<owner>/<repo>/issues/<дочерняя>/dependencies/blocked_by -F issue_id=<database id блокирующей>`,
-  где `<database id>` — числовой идентификатор блокирующей задачи
-  (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, а **не** её `#номер` и не `node_id`).
-  GitHub отдаёт `issue_dependencies_summary.blocked_by` — счётчик только открытых
-  блокирующих задач, он и служит признаком блокировки. Если зависимости недоступны,
-  используй запасной вариант: строку `Blocked by: #<n>, #<n>` в начале тела задачи.
-  Тикет разблокирован, когда все блокирующие задачи закрыты.
-- **Поиск фронта работ:** возьми открытые дочерние задачи карты (`gh issue list --state open`,
-  ограниченный её sub-issues или списком задач в теле), отбрось те, у которых есть открытая
-  блокирующая задача (`issue_dependencies_summary.blocked_by > 0` либо открытая задача
-  в строке `Blocked by`) или назначенный исполнитель; побеждает первая в порядке карты.
-- **Взять в работу:** `gh issue edit <n> --add-assignee @me` — первая запись в сессии.
-- **Закрыть вопрос:** `gh issue comment <n> --body "<ответ>"`, затем `gh issue close <n>`,
-  затем допиши ссылку на контекст в раздел «Принятые решения» карты.
+- **Карта:** issue с меткой `wayfinder:map`, в теле которой лежат разделы «Заметки», «Принятые решения» и «Туман». Создаётся как `gh issue create --label wayfinder:map`.
+- **Дочерняя задача:** issue, привязанная к карте как GitHub sub-issue (`gh api` по эндпойнту sub-issues). Где sub-issues не включены — добавь задачу в список задач в теле карты, а в начало тела дочерней issue поставь `Part of #<map>`. Метки: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). После того как задачу взяли в работу, она назначается на ведущего разработчика.
+- **Блокировки:** нативные зависимости issue в GitHub — канонический способ, видимый в интерфейсе. Ребро добавляется командой `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, где `<blocker-db-id>` — числовой **database id** блокирующей issue (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, а не `#number` и не `node_id`). GitHub отдаёт `issue_dependencies_summary.blocked_by` — количество открытых блокировок, это и есть живой признак. Где зависимости недоступны, откатывайся на строку `Blocked by: #<n>, #<n>` в начале тела задачи. Задача разблокирована, когда все блокирующие issue закрыты.
+- **Запрос фронтира:** возьми открытые дочерние issue карты (`gh issue list --state open`, ограниченный sub-issues или списком задач карты), отбрось те, у которых есть открытая блокировка (`issue_dependencies_summary.blocked_by > 0` либо открытая issue в строке `Blocked by`) или назначенный исполнитель; побеждает первая в порядке карты.
+- **Взять в работу:** `gh issue edit <n> --add-assignee @me` — первая запись за сессию.
+- **Закрыть вопрос:** `gh issue comment <n> --body "<ответ>"`, затем `gh issue close <n>`, затем допиши указатель на контекст (gist со ссылкой) в раздел «Принятые решения» карты.
 
 ## Метки, которых пока нет
 

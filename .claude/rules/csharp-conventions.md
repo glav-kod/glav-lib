@@ -287,8 +287,8 @@ public void Reset()
 ```csharp
 public async Task SomeMethod(CancellationToken cancellationToken)
 {
-    var dbSession  = StatefulDbSession.Current;   // метод работает с БД
-    var nhSession  = dbSession.NhSession;         // метод использует NHibernate
+    var dbSession  = DbSession.Current;   // метод работает с БД
+    var nhSession  = dbSession.NhSession; // метод использует NHibernate
 
     var now = _dateTimeProvider.Now();    // может понадобиться в любой момент
 
@@ -411,15 +411,15 @@ public async Task RunAsync()
 // ❌ BAD — строковый литерал, хрупко и не рефакторируется
 const string sql = @"
 select t.id
-  from public.users t
- where t.status = 'active'
+  from some_schema.orders t
+ where t.state = 'active'
 ";
 
 // ✅ GOOD — ключ берётся из EnumObject через интерполяцию
 var sql = @$"
 select t.id
-  from public.users t
- where t.status = '{UserStatus.ActiveKey}'
+  from some_schema.orders t
+ where t.state = '{OrderState.ActiveKey}'
 ";
 ```
 

@@ -10,7 +10,7 @@ paths:
 
 - Все ключевые слова и идентификаторы — **строчными буквами**
 - Разделитель слов в именах — `_`
-- Схема **всегда** указывается явно: `public.table_name`
+- Схема **всегда** указывается явно: `<схема>.<таблица>`
 - Названия таблиц — **во множественном числе**
 - «Главная» таблица в DML-запросе всегда получает алиас `t`
 
@@ -22,10 +22,10 @@ CREATE TABLE clients ( ... );
 -- ✅ GOOD
 select t.id,
        t.name
-  from public.clients t
+  from some_schema.clients t
  where t.is_deleted = false
 
-create table public.clients ( ... );
+create table some_schema.clients ( ... );
 ```
 
 ## CREATE TABLE — форматирование
@@ -33,7 +33,7 @@ create table public.clients ( ... );
 Столбцы выровнены по имени и типу. Constraints — **отдельными клаузами после всех столбцов**, отделены пустой строкой:
 
 ```sql
-create table public.orders
+create table some_schema.orders
 (
     id          bigserial    not null,
     number      varchar(50)  not null,
@@ -47,19 +47,19 @@ create table public.orders
         unique (number),
 
     constraint "fk_orders#user" foreign key (user_id)
-        references public.users (id),
+        references some_schema.users (id),
 
     constraint "fk_orders#merchant" foreign key (merchant_id)
-        references public.merchants (id)
+        references some_schema.merchants (id)
 );
 ```
 
 При добавлении через `alter table` — отдельным changeset'ом:
 
 ```sql
-alter table public.orders
-    add constraint "fk_orders#user" foreign key (user_id)
-        references public.users (id);
+alter table some_schema.orders
+    add constraint "fk_orders#status" foreign key (status)
+        references enums.order_statuses (key);
 ```
 
 ## NULL / NOT NULL — всегда явно
@@ -68,7 +68,7 @@ alter table public.orders
 
 ```sql
 -- ❌ BAD
-create table public.orders
+create table some_schema.orders
 (
     id          bigserial,
     user_id     bigint       not null,
@@ -77,7 +77,7 @@ create table public.orders
 );
 
 -- ✅ GOOD
-create table public.orders
+create table some_schema.orders
 (
     id          bigserial    not null,
     user_id     bigint       not null,
@@ -86,6 +86,7 @@ create table public.orders
 );
 ```
 
+Это делает намерение явным и исключает путаницу при code review.
 Правило касается и `not null`: `bigserial` разворачивается в
 `bigint not null default nextval(...)`, поэтому столбец без модификатора может оказаться
 и обязательным, и необязательным — по типу этого не видно.
@@ -95,11 +96,12 @@ create table public.orders
 ## DEFAULT — не указывать
 
 Не пишите `default` для столбцов — ни в `create table`, ни в `alter table ... add column`.
-Значения по умолчанию должны быть явными в коде приложения, а не скрытыми в схеме БД.
+Значения по умолчанию усложняют понимание схемы и скрывают ошибки, когда код не передаёт
+значение явно: они должны задаваться явно в коде приложения, а не прятаться в схеме БД.
 
 ```sql
 -- ❌ BAD
-create table public.orders
+create table some_schema.orders
 (
     id         bigserial    not null,
     version    bigint       not null default 0,
@@ -107,7 +109,7 @@ create table public.orders
 );
 
 -- ✅ GOOD
-create table public.orders
+create table some_schema.orders
 (
     id         bigserial    not null,
     version    bigint       not null,
@@ -139,9 +141,9 @@ FK-имена берутся в **двойные кавычки**, т.к. сод
 select t.id,
        t.name,
        t.create_date_time
-  from public.some_table t
-  left join public.other_table ot on ot.id = t.other_table_id
-                                 and ot.value > 10
+  from some_schema.some_table t
+  left join some_schema.other_table ot on ot.id = t.other_table_id
+                                      and ot.value > 10
  where t.create_date_time > :dateTime
  order by t.create_date_time desc
 ```
@@ -160,15 +162,15 @@ select t.id,
 select t.id                 as id,
        t.create_date_time   as create_date_time,
        t.amount             as amount,
-       u.name               as user_name
-  from public.orders t
-  left join public.users u on u.id = t.user_id
+       m.name               as merchant_name
+  from some_schema.orders t
+  left join some_schema.merchants m on m.id = t.merchant_id
 ```
 
 ## UPDATE — форматирование и отступы
 
 ```sql
-update public.table1 t
+update some_schema.table1 t
    set create_date_time    = now(),
        schedule_date_time  = now() + '1 day'::interval
  where t.create_date_time > now() - '1 day'::interval
@@ -180,24 +182,35 @@ update public.table1 t
 ## INSERT
 
 ```sql
-insert into public.clients (name, inn, create_date_time)
+insert into some_schema.clients (name, inn, create_date_time)
 values (:name, :inn, now())
 ```
 
 ## Параметры запросов
 
-В Dapper/NHibernate использовать именованные параметры через `:paramName`:
+В Dapper и NHibernate использовать именованные параметры через `:paramName`:
 
 ```sql
  where t.id = :id
-   and t.status = :status
+   and t.state = :state
+   and t.date_time >= :startDateTime
+```
+
+В C# параметры передаются анонимным объектом в Dapper:
+
+```csharp
+var dbSession    = DbSession.Current;
+var dbConnection = dbSession.Connection;
+
+var parameters = new { id, state, startDateTime };
+var result = await dbConnection.QueryAsync<MyDao>(sql, parameters);
 ```
 
 ## Блокировка строк — `for no key update`
 
 Строку блокируем режимом **`for no key update`**, а не `for update`. Это касается и обычной
-блокировки, и разбора очереди через `skip locked`. Правило про PostgreSQL: блокировок уровня
-строки у SQLite нет, и к запросам под неё оно не относится.
+блокировки, и разбора очереди через `skip locked`. Раздел описывает блокировки PostgreSQL:
+в СУБД, где блокировок уровня строки нет, он неприменим.
 
 Оба режима конфликтуют сами с собой и одинаково разводят параллельных обработчиков — ради чего
 блокировка и берётся. Разница в другом: `for update` вдобавок конфликтует с `for key share` —
@@ -211,14 +224,14 @@ values (:name, :inn, now())
 ```sql
 -- ❌ BAD — блокирует и вставку дочерних строк по внешнему ключу
 select t.id
-  from public.users t
- where t.id = :userId
+  from some_schema.clients t
+ where t.id = :clientId
    for update
 
 -- ✅ GOOD
 select t.id
-  from public.users t
- where t.id = :userId
+  from some_schema.clients t
+ where t.id = :clientId
    for no key update
 ```
 
@@ -234,6 +247,9 @@ select t.id
 и этому правилу не подчиняется: режим задаётся диалектом NHibernate, а не запросом. Если строку
 нужно заблокировать именно `for no key update` — пиши блокировку явным SQL через Dapper.
 
+Правило действует для нового кода: запросы с `for update skip locked`, которые уже написаны,
+этой правкой не переписываются.
+
 ## PL/pgSQL функции и процедуры
 
 В PostgreSQL функциях и процедурах используйте префиксы для различения параметров и локальных переменных:
@@ -242,7 +258,7 @@ select t.id
 - локальные переменные в `declare` — `v_`
 
 ```sql
-create or replace function public.calculate_balance(
+create or replace function some_schema.calculate_balance(
         p_client_id bigint,
         p_date      date
     )
@@ -254,7 +270,7 @@ declare
 begin
     select coalesce(sum(t.amount), 0)
       into v_balance
-      from public.transactions t
+      from some_schema.transactions t
      where t.client_id = p_client_id
        and t.date <= p_date;
 
@@ -268,6 +284,6 @@ $$;
 Дополнительные условия `and` в `join` выравниваются под начало первого условия после `on`:
 
 ```sql
-  left join public.documents d on d.client_id = t.id
+  left join some_schema.documents d on d.client_id = t.id
                               and d.is_deleted = false
 ```
